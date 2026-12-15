@@ -1,0 +1,22 @@
+# ROS2 build outputs
+build/
+install/
+log/
+# Python
+__pycache__/
+*.pyc
+# Models / data (büyük dosyalar repoya girmez)
+*.onnx
+*.pt
+*.bag
+*.db3
+rosbags/
+bags/*
+!bags/.gitkeep
+results/maps/*
+!results/maps/.gitkeep
+results/metrics/*
+!results/metrics/.gitkeep
+# Editor
+.vscode/
+*.swp

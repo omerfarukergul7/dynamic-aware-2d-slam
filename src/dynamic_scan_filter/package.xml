@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>dynamic_scan_filter</name>
+  <version>0.1.0</version>
+  <description>
+    Fuses camera-based person detections with LiDAR scans: projects each
+    detected person's bounding box into the LiDAR angular field of view
+    and removes the corresponding returns, publishing a dynamic-object-free
+    /scan_filtered for SLAM.
+  </description>
+  <maintainer email="omerfaruk7@users.noreply.github.com">omerfaruk7</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>vision_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>message_filters</depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
