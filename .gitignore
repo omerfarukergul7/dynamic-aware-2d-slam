@@ -20,3 +20,5 @@ results/metrics/*
 # Editor
 .vscode/
 *.swp
+# External package, kept as its own repo (symlinked, not vendored)
+/src/robot_description

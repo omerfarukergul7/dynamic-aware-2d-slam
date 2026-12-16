@@ -34,7 +34,9 @@ one you'd get mapping an empty room.
 ├── src/                       # ROS2 (colcon) workspace packages
 │   ├── person_detector/       # Camera → YOLO-ONNX → Detection2DArray
 │   ├── dynamic_scan_filter/   # Detections + LaserScan → /scan_filtered
-│   └── slam_eval/             # Ground-truth vs. raw vs. filtered map metrics
+│   ├── slam_eval/             # Ground-truth vs. raw vs. filtered map metrics
+│   └── robot_description/     # NOT part of this repo — external dependency,
+│                               # symlinked in. See "External dependency" below.
 ├── config/
 │   ├── cartographer/          # Cartographer .lua configs (raw & filtered runs)
 │   └── yolo/                  # Model config / class names
@@ -46,6 +48,20 @@ one you'd get mapping an empty room.
 │   └── metrics/               # Comparison metrics (slam_eval output)
 └── docs/
     └── images/                # Diagrams / screenshots for this README
+```
+
+## External dependency: `robot_description`
+
+The robot's physical TF description (where the LiDAR, camera, and IMU sit
+relative to `base_link`) lives in a separate repo,
+[`robot_description`](https://github.com/omerfaruk7/robot_description), not
+in this one — it's hardware-specific, not SLAM-specific, and shared with
+other projects on the same robot. To build this workspace, clone it and
+symlink it into `src/`:
+
+```bash
+git clone https://github.com/omerfaruk7/robot_description.git ~/robot_description
+ln -s ~/robot_description src/robot_description
 ```
 
 ## Hardware / software target
