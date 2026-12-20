@@ -35,7 +35,7 @@ one you'd get mapping an empty room.
 │   ├── person_detector/       # Camera → YOLO-ONNX → Detection2DArray
 │   ├── dynamic_scan_filter/   # Detections + LaserScan → /scan_filtered
 │   ├── slam_eval/             # Ground-truth vs. raw vs. filtered map metrics
-│   └── robot_description/     # NOT part of this repo — external dependency,
+│   └── atlas_robot_description/ # NOT part of this repo — external dependency,
 │                               # symlinked in. See "External dependency" below.
 ├── config/
 │   ├── cartographer/          # Cartographer .lua configs (raw & filtered runs)
@@ -50,18 +50,18 @@ one you'd get mapping an empty room.
     └── images/                # Diagrams / screenshots for this README
 ```
 
-## External dependency: `robot_description`
+## External dependency: `atlas_robot_description`
 
 The robot's physical TF description (where the LiDAR, camera, and IMU sit
 relative to `base_link`) lives in a separate repo,
-[`robot_description`](https://github.com/omerfaruk7/robot_description), not
+[`atlas_robot_description`](https://github.com/omerfaruk7/atlas_robot_description), not
 in this one — it's hardware-specific, not SLAM-specific, and shared with
 other projects on the same robot. To build this workspace, clone it and
 symlink it into `src/`:
 
 ```bash
-git clone https://github.com/omerfaruk7/robot_description.git ~/robot_description
-ln -s ~/robot_description src/robot_description
+git clone https://github.com/omerfaruk7/atlas_robot_description.git ~/atlas_robot_description
+ln -s ~/atlas_robot_description src/atlas_robot_description
 ```
 
 ## Hardware / software target
