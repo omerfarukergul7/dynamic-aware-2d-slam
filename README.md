@@ -119,8 +119,9 @@ ln -s ~/atlas_robot_description src/atlas_robot_description
 - [x] **Phase 5 — Fusion node**: bounding box → LiDAR angle (via TF) →
       `/scan_filtered`; verified only the person's actual angular footprint
       gets blanked, nothing else.
-- [ ] **Phase 6 — Cartographer runs**: two SLAM runs (raw scan vs. filtered
-      scan) over the same bag.
+- [x] **Phase 6 — Cartographer runs**: two SLAM runs (raw scan vs. filtered
+      scan) over the same bag; filtered map visibly drops the diagonal
+      streak of ghost points left by the walking person in the raw map.
 - [ ] **Phase 7 — Evaluation**: map comparison metrics, README results,
       write-up.
 
