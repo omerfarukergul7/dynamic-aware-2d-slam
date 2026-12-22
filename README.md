@@ -116,7 +116,9 @@ ln -s ~/atlas_robot_description src/atlas_robot_description
 - [x] **Phase 4 — Person detector**: YOLOv8n → ONNX → ROS2 node publishing
       person bounding boxes from the camera; verified against the recorded
       bag (detection scores up to ~0.88).
-- [ ] **Phase 5 — Fusion node**: bounding box → LiDAR angle → `/scan_filtered`.
+- [x] **Phase 5 — Fusion node**: bounding box → LiDAR angle (via TF) →
+      `/scan_filtered`; verified only the person's actual angular footprint
+      gets blanked, nothing else.
 - [ ] **Phase 6 — Cartographer runs**: two SLAM runs (raw scan vs. filtered
       scan) over the same bag.
 - [ ] **Phase 7 — Evaluation**: map comparison metrics, README results,
