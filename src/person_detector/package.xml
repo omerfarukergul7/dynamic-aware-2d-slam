@@ -8,7 +8,7 @@
     exported to ONNX. Publishes 2D bounding boxes for downstream fusion
     with LiDAR scans.
   </description>
-  <maintainer email="omerfaruk7@users.noreply.github.com">omerfaruk7</maintainer>
+  <maintainer email="omerfarukergul7@users.noreply.github.com">omerfarukergul7</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>

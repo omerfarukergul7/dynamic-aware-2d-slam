@@ -12,8 +12,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='omerfaruk7',
-    maintainer_email='omerfaruk7@users.noreply.github.com',
+    maintainer='omerfarukergul7',
+    maintainer_email='omerfarukergul7@users.noreply.github.com',
     description=(
         'Fuses camera person detections with LiDAR scans to remove dynamic '
         'returns before SLAM.'

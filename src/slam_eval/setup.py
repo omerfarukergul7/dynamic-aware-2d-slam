@@ -12,8 +12,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='omerfaruk7',
-    maintainer_email='omerfaruk7@users.noreply.github.com',
+    maintainer='omerfarukergul7',
+    maintainer_email='omerfarukergul7@users.noreply.github.com',
     description=(
         'Evaluation tools comparing raw-scan vs. dynamic-filtered-scan SLAM '
         'maps against ground truth.'

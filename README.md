@@ -84,13 +84,13 @@ the ground-truth map to show whether the filtering actually helped.
 
 The robot's physical TF description (where the LiDAR, camera, and IMU sit
 relative to `base_link`) lives in a separate repo,
-[`atlas_robot_description`](https://github.com/omerfaruk7/atlas_robot_description), not
+[`atlas_robot_description`](https://github.com/omerfarukergul7/atlas_robot_description), not
 in this one — it's hardware-specific, not SLAM-specific, and shared with
 other projects on the same robot. To build this workspace, clone it and
 symlink it into `src/`:
 
 ```bash
-git clone https://github.com/omerfaruk7/atlas_robot_description.git ~/atlas_robot_description
+git clone https://github.com/omerfarukergul7/atlas_robot_description.git ~/atlas_robot_description
 ln -s ~/atlas_robot_description src/atlas_robot_description
 ```
 
@@ -107,7 +107,7 @@ ln -s ~/atlas_robot_description src/atlas_robot_description
 - [x] **Phase 1 — Repo & environment setup**: workspace layout, packages, git.
 - [x] **Phase 1.5 — Robot TF**: `base_link → laser/camera_link/imu_link`,
       measured and verified; lives in its own repo,
-      [`atlas_robot_description`](https://github.com/omerfaruk7/atlas_robot_description).
+      [`atlas_robot_description`](https://github.com/omerfarukergul7/atlas_robot_description).
 - [x] **Phase 2 — rosbag recording**: recorded lidar + camera + imu while a
       person walks through the mapped space (robot stationary; no wheel
       odometry is used in this project).
@@ -212,13 +212,86 @@ ground truth cell-by-cell:
 | Ghost cells (free in ground truth, marked occupied here) | 218 | 197 | **-9.6%** |
 | Ghost rate (ghost cells / all ground-truth-free cells compared) | 0.70% | 0.44% | **-37%** |
 | Cell agreement accuracy | 95.3% | 96.7% | +1.4 pp |
+| Occupied-class IoU | 2.0% | 1.6% | see caveat below |
 
 `miss_rate` (real walls present in ground truth but not seen here) is
-~97-98% for both maps and isn't a meaningful signal in this comparison: the
-robot stayed stationary for this recording while the ground-truth map was
-captured by driving around, so raw/filtered only ever observed a small
-slice of the ground-truth map's total area. The metric that actually
-isolates this project's effect is the ghost-cell count, since both maps
-observed the same physical footprint from the same vantage point and
-differ only in whether the walking person's LiDAR returns were removed
-before reaching Cartographer.
+~97-98% for both maps, and occupied-class IoU is correspondingly low for
+both -- neither is a meaningful signal in this comparison: the robot
+stayed stationary for this recording while the ground-truth map was
+captured by driving around, so raw/filtered only ever observed a small,
+near-field slice of the ground-truth map's total occupied area, and most
+of ground truth's walls sit far outside that slice entirely. IoU and
+miss_rate are reported for completeness, but the metric that actually
+isolates this project's effect is the ghost-cell count: both maps
+observed the *same* physical footprint from the *same* stationary vantage
+point, and differ only in whether the walking person's LiDAR returns were
+removed before reaching Cartographer.
+
+### Inference performance (Jetson Orin Nano, ONNX Runtime CPU)
+
+Measured directly against the recorded bag (150 frames, steady state, no
+ROS messaging overhead -- pure decode + preprocess + inference + postprocess):
+
+| Stage | Mean | Median | Max |
+|---|---|---|---|
+| Image decode | 0.1 ms | 0.1 ms | 2.5 ms |
+| Preprocess (resize + normalize) | 1.8 ms | 1.5 ms | 5.7 ms |
+| ONNX Runtime inference (YOLOv8n, 320×320) | 60.8 ms | 57.3 ms | 138.8 ms |
+| Postprocess (NMS) | 0.2 ms | 0.2 ms | 0.6 ms |
+| **Total end-to-end** | **63.0 ms** | **59.3 ms** | **141.0 ms** |
+
+**~15.9 FPS** in isolation. Inference dominates the budget, as expected for
+a CPU-only embedded deployment. Under the full live pipeline (detector +
+fusion node + Cartographer all running at once, sharing this board's 4
+CPU cores and ~3.5 GB usable RAM) throughput drops to roughly 4-8 Hz due to
+resource contention between those processes -- not a flaw in the model
+itself, but a real constraint of running all three stages concurrently on
+a single small-RAM board. Worth noting given the point of using a "nano"
+model at reduced (320×320) resolution in the first place.
+
+## Limitations
+
+Written down honestly rather than glossed over:
+
+- **Robot was stationary during the recorded scenario.** Only the person
+  moved; the robot did not drive while mapping. This keeps the raw-vs-filtered
+  comparison clean (identical trajectory, only the scan content differs) but
+  means the resulting maps cover a small, near-field area compared to the
+  ground-truth map (captured separately by driving around) -- hence the low
+  IoU and high miss_rate figures above. A moving-robot scenario is the
+  natural next test (see below).
+- **No wheel odometry.** This robot's encoder-based odometry wasn't wired
+  into this project; Cartographer relies on LiDAR scan matching plus IMU
+  alone. This is fine for a largely stationary or slow-moving robot but
+  would need real odometry (or more tuning of the scan matcher) for faster
+  or more aggressive motion.
+- **Tested with a single person, one recording.** The fusion logic handles
+  multiple simultaneous detections (each gets its own angular wedge), but
+  it has only been verified against one bag with one person walking through
+  a single, fairly open indoor space.
+- **Fusion assumes the full depth range behind a bounding box is the
+  person.** The bbox-to-angle projection blanks the entire angular wedge at
+  all ranges, rather than using the camera's depth stream to blank only the
+  person's actual distance. A real wall directly behind a detected person,
+  within the same angular wedge, would also get blanked. Using the
+  RealSense's depth stream to bound the blanked range as well as the angle
+  is the natural refinement.
+- **No ONNX Runtime GPU/TensorRT execution provider.** Inference runs on
+  CPU only (see benchmark above); the Jetson's GPU is available but unused
+  in this project.
+
+## Next steps
+
+- Re-run the comparison with the robot actually driving during the dynamic
+  scene, to get a ground-truth-comparable map coverage and a cleaner IoU
+  signal.
+- Test with multiple people, and with non-person moving objects (a pet,
+  a cart) to see how the camera-only "person" class assumption breaks down.
+- Add TensorRT (or ONNX Runtime's TensorRT/CUDA execution provider) to cut
+  the ~61 ms/frame CPU inference time and free up CPU headroom for the
+  other nodes running concurrently.
+- Bound the blanked wedge by depth (RealSense depth stream), not just angle,
+  so a real wall behind a person isn't also removed from the scan.
+- Investigate behavior around reflective or glass surfaces, which are a
+  known failure mode for both the LiDAR and the depth camera independently
+  of this project's filtering logic.

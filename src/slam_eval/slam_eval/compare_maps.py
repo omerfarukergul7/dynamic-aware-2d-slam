@@ -100,10 +100,14 @@ def compare_against_ground_truth(candidate_meta: dict, gt_meta: dict) -> dict:
     gt_free_count = int(np.sum(gt_values == FREE))
     gt_occupied_count = int(np.sum(gt_values == OCCUPIED))
 
+    occupied_intersection = int(np.sum((gt_values == OCCUPIED) & (candidate_values == OCCUPIED)))
+    occupied_union = int(np.sum((gt_values == OCCUPIED) | (candidate_values == OCCUPIED)))
+
     return {
         'compared_cells': total,
         'agree': agree,
         'accuracy': agree / total if total else None,
+        'occupied_iou': occupied_intersection / occupied_union if occupied_union else None,
         'false_occupied_ghost_cells': false_occupied,
         'ghost_rate': false_occupied / gt_free_count if gt_free_count else None,
         'false_free_missed_cells': false_free,

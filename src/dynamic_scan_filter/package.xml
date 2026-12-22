@@ -9,7 +9,7 @@
     and removes the corresponding returns, publishing a dynamic-object-free
     /scan_filtered for SLAM.
   </description>
-  <maintainer email="omerfaruk7@users.noreply.github.com">omerfaruk7</maintainer>
+  <maintainer email="omerfarukergul7@users.noreply.github.com">omerfarukergul7</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>
