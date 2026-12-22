@@ -1,5 +1,10 @@
 # Dynamic-Aware 2D SLAM
 
+**TL;DR:** Real robot (Jetson Orin Nano, ROS 2 Humble). YOLOv8n→ONNX person
+detection fused with 2D LiDAR removes walking people before Cartographer.
+Ghost cells 218→197 vs. ground truth; detector runs at 63 ms/frame
+(~16 FPS) on CPU.
+
 Filtering moving people out of LiDAR scans — using a camera-based person
 detector fused with the LiDAR field of view — before feeding scans into
 Cartographer SLAM, to produce cleaner 2D occupancy maps in spaces where
@@ -16,6 +21,8 @@ scan *before* it reaches the SLAM backend — producing a map close to the
 one you'd get mapping an empty room.
 
 ## Pipeline
+
+`camera → YOLOv8n-ONNX → bbox → LiDAR angle (TF) → /scan_filtered → Cartographer → slam_eval`
 
 ```mermaid
 flowchart TD
@@ -98,7 +105,7 @@ ln -s ~/atlas_robot_description src/atlas_robot_description
 
 - ROS2 Humble
 - Jetson-class SBC (aarch64), tested on JetPack R36
-- Sensors: LiDAR, RGB camera, IMU, wheel odometry
+- Sensors: LiDAR, RGB camera, IMU, wheel odometry (available, not used here)
 - [google-cartographer-ros](https://github.com/cartographer-project/cartographer_ros) for SLAM
 - YOLO model exported to ONNX, run via ONNX Runtime
 
@@ -210,9 +217,15 @@ ground truth cell-by-cell:
 | Metric | Raw | Filtered | Change |
 |---|---|---|---|
 | Ghost cells (free in ground truth, marked occupied here) | 218 | 197 | **-9.6%** |
-| Ghost rate (ghost cells / all ground-truth-free cells compared) | 0.70% | 0.44% | **-37%** |
+| Ghost rate (ghost cells / all ground-truth-free cells compared) | 0.70% | 0.44% | -37% (caveat below) |
 | Cell agreement accuracy | 95.3% | 96.7% | +1.4 pp |
 | Occupied-class IoU | 2.0% | 1.6% | see caveat below |
+
+Ghost rate denominators differ because each Cartographer run covers a
+slightly different area (32,500 vs. 46,500 compared cells), so its -37%
+drop isn't directly comparable to the -9.6% drop in raw ghost-cell count;
+**the raw ghost-cell count (218 → 197) is the like-for-like comparison**
+and the headline number for this project.
 
 `miss_rate` (real walls present in ground truth but not seen here) is
 ~97-98% for both maps, and occupied-class IoU is correspondingly low for
