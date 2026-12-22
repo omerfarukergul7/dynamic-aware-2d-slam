@@ -32,19 +32,19 @@ flowchart TD
         E[Camera frame] --> F["person_detector<br/>YOLOv8n via ONNX Runtime"] --> G["Detection2DArray<br/>(bbox + score)"]
     end
 
-    subgraph P5["Faz 5 — fusion (next)"]
+    subgraph P5["Faz 5 — fusion (done)"]
         H["LiDAR /scan"] --> I["dynamic_scan_filter<br/>bbox → LiDAR angle (uses TF)"]
         G --> I
         I --> J["/scan_filtered"]
     end
     B -.TF.-> I
 
-    subgraph P6["Faz 6 — SLAM, two runs"]
+    subgraph P6["Faz 6 — SLAM, two runs (done)"]
         H --> K["Cartographer: raw"]
         J --> L["Cartographer: filtered"]
     end
 
-    subgraph P7["Faz 7 — evaluation"]
+    subgraph P7["Faz 7 — evaluation (done)"]
         D --> M["slam_eval: compare maps"]
         K --> M
         L --> M
@@ -122,7 +122,7 @@ ln -s ~/atlas_robot_description src/atlas_robot_description
 - [x] **Phase 6 — Cartographer runs**: two SLAM runs (raw scan vs. filtered
       scan) over the same bag; filtered map visibly drops the diagonal
       streak of ghost points left by the walking person in the raw map.
-- [ ] **Phase 7 — Evaluation**: map comparison metrics, README results,
+- [x] **Phase 7 — Evaluation**: map comparison metrics, README results,
       write-up.
 
 ## Building
@@ -133,12 +133,92 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-## Running (filled in as later phases land)
+## Running
 
-Launch files and usage instructions for recording, detection, fusion, and
-SLAM runs will be documented here as each phase is completed.
+Each piece below is a separate node; the usual way to work with them while
+developing is replaying the recorded bag rather than driving the real robot.
+
+**1. Bring up the robot's static TF tree:**
+
+```bash
+ros2 launch atlas_robot_description static_tf.launch.py
+```
+
+**2. Record a bag** (robot stationary, person walking through the scene):
+
+```bash
+ros2 bag record -o bags/dynamic_scene_01 \
+  /scan /camera/camera/color/image_raw /bno055/imu_raw /tf_static
+```
+
+**3. Person detection and scan filtering**, each in its own terminal:
+
+```bash
+ros2 run person_detector detector_node --ros-args \
+  -p camera_topic:=/camera/camera/color/image_raw \
+  -p model_path:=config/yolo/yolov8n.onnx
+
+ros2 run dynamic_scan_filter fusion_node --ros-args \
+  -p camera_info_path:=config/camera/color_camera_info.yaml
+```
+
+**4. Cartographer**, pointed at either the raw or the filtered scan:
+
+```bash
+ros2 launch launch/cartographer.launch.py scan_topic:=/scan            # raw run
+ros2 launch launch/cartographer.launch.py scan_topic:=/scan_filtered   # filtered run
+```
+
+Then play the bag into whichever pipeline is listening, and save the result:
+
+```bash
+ros2 bag play bags/dynamic_scene_01
+ros2 run nav2_map_server map_saver_cli -f results/maps/raw   # or .../filtered
+```
+
+**5. Compare against ground truth:**
+
+```bash
+ros2 run slam_eval compare_maps \
+  --ground-truth results/maps/ground_truth.yaml \
+  --raw results/maps/raw.yaml \
+  --filtered results/maps/filtered.yaml \
+  --output results/metrics/comparison.json
+```
 
 ## Results
 
-Ground-truth vs. raw-scan vs. filtered-scan map comparisons will be added
-here in Phase 7, with before/after images and accuracy metrics.
+Three Cartographer runs over the same recording (robot stationary, one
+person walking through the scene): a **ground truth** map of the empty room
+(robot driven around by teleop beforehand), a **raw** map fed the
+unmodified `/scan`, and a **filtered** map fed `/scan_filtered` with the
+person's LiDAR returns removed.
+
+| Ground truth | Raw `/scan` | Filtered `/scan_filtered` |
+|---|---|---|
+| ![ground truth map](docs/images/map_ground_truth.png) | ![raw map](docs/images/map_raw.png) | ![filtered map](docs/images/map_filtered.png) |
+
+The raw map's diagonal streak of scattered points (bottom-left) traces the
+person's walking path -- exactly the kind of ghost obstacle this project
+exists to remove. The filtered map visibly thins it out.
+
+`compare_maps` converts each map's cells to world coordinates (the three
+runs produce differently sized/positioned grids, since Cartographer trims
+each map to whatever area it actually observed) and compares them against
+ground truth cell-by-cell:
+
+| Metric | Raw | Filtered | Change |
+|---|---|---|---|
+| Ghost cells (free in ground truth, marked occupied here) | 218 | 197 | **-9.6%** |
+| Ghost rate (ghost cells / all ground-truth-free cells compared) | 0.70% | 0.44% | **-37%** |
+| Cell agreement accuracy | 95.3% | 96.7% | +1.4 pp |
+
+`miss_rate` (real walls present in ground truth but not seen here) is
+~97-98% for both maps and isn't a meaningful signal in this comparison: the
+robot stayed stationary for this recording while the ground-truth map was
+captured by driving around, so raw/filtered only ever observed a small
+slice of the ground-truth map's total area. The metric that actually
+isolates this project's effect is the ghost-cell count, since both maps
+observed the same physical footprint from the same vantage point and
+differ only in whether the walking person's LiDAR returns were removed
+before reaching Cartographer.
