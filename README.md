@@ -17,15 +17,45 @@ one you'd get mapping an empty room.
 
 ## Pipeline
 
+```mermaid
+flowchart TD
+    subgraph P1["Faz 1-1.5 — setup (done)"]
+        A[Workspace scaffold] --> B["atlas_robot_description:<br/>base_link → laser/camera_link/imu_link TF"]
+    end
+
+    subgraph P2["Faz 2-3 — capture (done)"]
+        C["rosbag: person walking<br/>(/scan, camera, /bno055/imu_raw, /tf_static)"]
+        D["Ground-truth map<br/>(empty room, teleop + Cartographer)"]
+    end
+
+    subgraph P4["Faz 4 — perception (done)"]
+        E[Camera frame] --> F["person_detector<br/>YOLOv8n via ONNX Runtime"] --> G["Detection2DArray<br/>(bbox + score)"]
+    end
+
+    subgraph P5["Faz 5 — fusion (next)"]
+        H["LiDAR /scan"] --> I["dynamic_scan_filter<br/>bbox → LiDAR angle (uses TF)"]
+        G --> I
+        I --> J["/scan_filtered"]
+    end
+    B -.TF.-> I
+
+    subgraph P6["Faz 6 — SLAM, two runs"]
+        H --> K["Cartographer: raw"]
+        J --> L["Cartographer: filtered"]
+    end
+
+    subgraph P7["Faz 7 — evaluation"]
+        D --> M["slam_eval: compare maps"]
+        K --> M
+        L --> M
+        M --> N["Results: metrics + README"]
+    end
 ```
- camera ──► YOLO (ONNX Runtime) ──► person bounding boxes
-                                           │
-                                           ▼
-   lidar ──────────────────────► bbox → LiDAR angle fusion ──► /scan_filtered
-                                                                      │
-                                                                      ▼
-                                                              Cartographer SLAM
-```
+
+Same bag, same TF tree, two Cartographer runs (raw vs. filtered) — the
+only thing that differs between them is whether the person was removed
+from the scan before SLAM saw it. `slam_eval` then scores both against
+the ground-truth map to show whether the filtering actually helped.
 
 ## Repository layout
 
@@ -75,12 +105,17 @@ ln -s ~/atlas_robot_description src/atlas_robot_description
 ## Roadmap
 
 - [x] **Phase 1 — Repo & environment setup**: workspace layout, packages, git.
-- [ ] **Phase 2 — rosbag recording**: record lidar + camera + imu + odom while
-      a person walks through the mapped space.
-- [ ] **Phase 3 — Ground-truth map**: map the empty room once as the
-      reference map.
-- [ ] **Phase 4 — Person detector**: YOLO → ONNX → ROS2 node publishing
-      bounding boxes from the camera.
+- [x] **Phase 1.5 — Robot TF**: `base_link → laser/camera_link/imu_link`,
+      measured and verified; lives in its own repo,
+      [`atlas_robot_description`](https://github.com/omerfaruk7/atlas_robot_description).
+- [x] **Phase 2 — rosbag recording**: recorded lidar + camera + imu while a
+      person walks through the mapped space (robot stationary; no wheel
+      odometry is used in this project).
+- [x] **Phase 3 — Ground-truth map**: mapped the empty room once (teleop +
+      Cartographer) as the reference map.
+- [x] **Phase 4 — Person detector**: YOLOv8n → ONNX → ROS2 node publishing
+      person bounding boxes from the camera; verified against the recorded
+      bag (detection scores up to ~0.88).
 - [ ] **Phase 5 — Fusion node**: bounding box → LiDAR angle → `/scan_filtered`.
 - [ ] **Phase 6 — Cartographer runs**: two SLAM runs (raw scan vs. filtered
       scan) over the same bag.
