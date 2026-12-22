@@ -1,0 +1,10 @@
+# Captured once from the live RealSense driver's /camera/camera/color/camera_info
+# topic (not recorded in the Faz 2 bag). A fixed hardware property of the
+# color stream at this resolution -- doesn't change, so we store it instead
+# of needing the live camera during offline development/testing.
+width: 1280
+height: 720
+fx: 637.5001831054688
+fy: 637.0152587890625
+cx: 635.3013305664062
+cy: 371.6128845214844
